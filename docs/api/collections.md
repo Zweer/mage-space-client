@@ -80,4 +80,4 @@ The creation's `updated_at` is bumped.
 - Deleting a name from the list without untagging leaves the tag on the creations
   (hidden from the list, still counted in `tagCounts`).
 - Responses wrapped in a single-element array (`[{...}]`) are unwrapped by `unwrapResult`.
-- The sibling actions `saveManyCreations` (bulk save) exist but were not exercised.
+- `saveManyCreations` (bulk save) is exposed as `client.saveManyCreations(results, { collection })`; see [`history.md`](./history.md#save-many-creations-savemanycreations).

@@ -38,7 +38,7 @@ console.log(result.result?.data.image); // CDN URL of the generated image
 - **Characters** — search, full CRUD, pagination, publish/unpublish, image upload, voice, follow/unfollow (`client.characters.*`)
 - **References** — reusable image assets: upload, create, update, list, delete (`client.references.*`)
 - **Collections** — create/delete collections of saved creations, list items, add/move/remove (`client.collections.*`)
-- **History & creations** — list history, save/list/delete permanent creations
+- **History & creations** — list history, save/save-many/list/delete permanent creations
 - **Account** — Gem balance, balance breakdown, credit ledger, membership tier (`getBalance`, `getBalanceBreakdown`, `listCredits`, `getUserHydrationData`)
 - **Auto-auth** — Firebase token refresh (ID token ~1h, session ~24h) handled automatically
 - **Action discovery** — Vercel deploy hash changes handled transparently (multi-page discovery + warm seed)
@@ -155,6 +155,12 @@ await client.saveCreation(result.result!);
 // and a clear error if the image was saved but could not be tagged)
 await client.saveCreation(result.result!, { collection: 'Portraits' });
 ```
+
+`saveManyCreations(results, { collection? })` is the batch version. It returns
+`{ successCount, failCount, savedHashes }` (file hashes, not creation ids). With
+`collection` the saved creations are matched by file hash in the latest
+`max(20, 2 × results)` creations and tagged; an unknown collection rejects before
+saving, and a saved-but-untagged outcome throws a clear error.
 
 ### Account (Gems, ledger, membership)
 

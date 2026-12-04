@@ -47,6 +47,7 @@ export type ActionName =
   | 'getCreditBalance'
   | 'getCreditBalanceBreakdown'
   | 'getCreditsPaginated'
+  | 'saveManyCreations'
   | 'runArchitecture'
   | 'getHistoryById'
   | 'cancelArchitectureJob'
@@ -564,6 +565,16 @@ export interface ListCreationsOptions {
 export interface SaveCreationOptions {
   /** Existing collection to add the new creation to (see `client.collections`). */
   collection?: string;
+}
+
+/** Result of `saveManyCreations`. */
+export interface SaveManyCreationsResult {
+  /** Number of results saved. */
+  successCount: number;
+  /** Number of results that failed to save. */
+  failCount: number;
+  /** File hashes (the `{hash}` of the CDN URL) of the saved results; no creation ids. */
+  savedHashes: string[];
 }
 
 export interface ListCollectionItemsOptions {
