@@ -58,7 +58,13 @@ The creation's `updated_at` is bumped.
 - **Create collection:** `saveProfileCollections([...names, name])`.
 - **Save an image into a collection:** `saveCreation(result)` (no tag argument, see
   [`history.md`](./history.md)) → find the new creation with the listing → add the
-  tag with `updateCreations`. The "Save to collection" modal does the same on already
+  tag with `updateCreations`. Library: `client.saveCreation(result, { collection })`:
+  the collection must already exist (checked before saving, so nothing is saved
+  otherwise); the new creation is matched in the latest 20 by the `{hash}` of its file
+  URL; if it cannot be found or tagged the call throws `Creation saved but NOT added
+  to collection "..."` and the creation stays saved, untagged (retry with
+  `collections.addItems`). Unit-tested with msw only, not verified live (it would need
+  a real save). The "Save to collection" modal does the same on already
   saved creations.
 - **Move / remove an item:** `getCreationsPaginated(..., {ids})` →
   `updateCreations` with the edited `tags`.

@@ -558,6 +558,11 @@ export interface ListCreationsOptions {
   offset?: number;
 }
 
+export interface SaveCreationOptions {
+  /** Existing collection to add the new creation to (see `client.collections`). */
+  collection?: string;
+}
+
 export interface ListCollectionItemsOptions {
   /** Max results (default 10). */
   limit?: number;

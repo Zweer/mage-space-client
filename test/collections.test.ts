@@ -50,15 +50,29 @@ function fakeServer(initial: { names: string[]; creations: FakeCreation[] }) {
       }
       if (action === H.getCreationsPaginatedParallel) {
         calls.push({ action: 'getCreationsPaginatedParallel', args });
-        const f = args[3] as { tag?: string; unorganized?: boolean; ids?: string[] };
+        const f = (args[3] ?? {}) as { tag?: string; unorganized?: boolean; ids?: string[] };
         const hits = state.creations.filter((c) =>
-          f.tag !== undefined
-            ? c.tags.includes(f.tag)
-            : f.ids !== undefined
-              ? f.ids.includes(c.id)
-              : c.tags.length === 0,
+          Object.keys(f).length === 0
+            ? true
+            : f.tag !== undefined
+              ? c.tags.includes(f.tag)
+              : f.ids !== undefined
+                ? f.ids.includes(c.id)
+                : c.tags.length === 0,
         );
         return HttpResponse.text(envelope(JSON.stringify([{ creations: hits, hasMore: false }])));
+      }
+      if (action === H.saveCreation) {
+        calls.push({ action: 'saveCreation', args });
+        const image = (args[0] as { data: { image?: string } }).data.image ?? 'x/none.jpg';
+        const file = image.split('/').pop() as string;
+        // Newest first, like the real listing; the permanent URL keeps the file name.
+        state.creations.unshift({
+          id: 'new-1',
+          url: `https://cdn/creations/u/image/${file}`,
+          tags: [],
+        });
+        return HttpResponse.text(envelope('"$undefined"'));
       }
       if (action === H.updateCreations) {
         calls.push({ action: 'updateCreations', args });
@@ -176,5 +190,50 @@ describe('CollectionsService', () => {
     await client.collections.delete('a', { confirm: true });
     expect(state.names).toEqual(['b']);
     expect(state.creations.map((c) => c.tags)).toEqual([[], []]);
+  });
+
+  describe('saveCreation with a collection', () => {
+    const result = {
+      data: { image: 'https://cdn/temp/30d/creations/u/image/abc123.jpg' },
+      type: 'image',
+    };
+
+    it('saves, finds the new creation by file hash and tags it', async () => {
+      // Arrange
+      const { state, calls } = fakeServer({ names: ['a'], creations: [{ ...c2 }] });
+      const client = new MageSpaceClient({ refreshToken: 'rt' });
+
+      // Act
+      await client.saveCreation(result, { collection: 'a' });
+
+      // Assert
+      expect(calls.find((c) => c.action === 'saveCreation')?.args).toEqual([result]);
+      expect(state.creations.find((c) => c.id === 'new-1')?.tags).toEqual(['a']);
+    });
+
+    it('rejects an unknown collection before saving anything', async () => {
+      // Arrange
+      const { calls } = fakeServer({ names: ['a'], creations: [] });
+      const client = new MageSpaceClient({ refreshToken: 'rt' });
+
+      // Act + Assert
+      await expect(client.saveCreation(result, { collection: 'nope' })).rejects.toThrow(
+        'nothing was saved',
+      );
+      expect(calls.some((c) => c.action === 'saveCreation')).toBe(false);
+    });
+
+    it('reports a saved-but-untagged creation when it cannot be identified', async () => {
+      // Arrange
+      const { state } = fakeServer({ names: ['a'], creations: [] });
+      const client = new MageSpaceClient({ refreshToken: 'rt' });
+
+      // Act + Assert — a result without a file URL cannot be matched to its creation
+      await expect(client.saveCreation({ data: {} }, { collection: 'a' })).rejects.toThrow(
+        'Creation saved but NOT added to collection "a"',
+      );
+      expect(state.creations).toHaveLength(1);
+      expect(state.creations[0]?.tags).toEqual([]);
+    });
   });
 });

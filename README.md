@@ -149,6 +149,10 @@ const creations = await client.listCreations({ limit: 10 });
 
 // persist a finished result as a permanent creation (returns void — retrieve via listCreations)
 await client.saveCreation(result.result!);
+
+// ...or straight into an existing collection (save + tag; throws if the name is unknown,
+// and a clear error if the image was saved but could not be tagged)
+await client.saveCreation(result.result!, { collection: 'Portraits' });
 ```
 
 ### Collections
