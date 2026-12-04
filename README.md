@@ -39,6 +39,7 @@ console.log(result.result?.data.image); // CDN URL of the generated image
 - **References** — reusable image assets: upload, create, update, list, delete (`client.references.*`)
 - **Collections** — create/delete collections of saved creations, list items, add/move/remove (`client.collections.*`)
 - **History & creations** — list history, save/list/delete permanent creations
+- **Account** — Gem balance, balance breakdown, credit ledger, membership tier (`getBalance`, `getBalanceBreakdown`, `listCredits`, `getUserHydrationData`)
 - **Auto-auth** — Firebase token refresh (ID token ~1h, session ~24h) handled automatically
 - **Action discovery** — Vercel deploy hash changes handled transparently (multi-page discovery + warm seed)
 
@@ -155,6 +156,21 @@ await client.saveCreation(result.result!);
 await client.saveCreation(result.result!, { collection: 'Portraits' });
 ```
 
+### Account (Gems, ledger, membership)
+
+```typescript
+const gems = await client.getBalance(); // number
+const { membership, purchased, referral, total } = await client.getBalanceBreakdown();
+
+// Gem ledger, newest first. direction: 'all' (default) | 'credits' (received) | 'debits' (spent)
+const { credits, hasMore } = await client.listCredits({ limit: 20, offset: 0 });
+
+const me = await client.getUserHydrationData();
+me.userMembership; // e.g. 'pro_plus'
+```
+
+`getUserHydrationData()` contains personal data (uid, profile): do not log it.
+
 ### Collections
 
 Collections are tags on saved creations (see `docs/api/collections.md`).
@@ -234,6 +250,7 @@ lib/
 ├── characters.ts   # Character search / CRUD / upload / voice / follow
 ├── references.ts   # Reference assets: upload / CRUD / list
 ├── collections.ts  # Saved-creation collections (tags)
+├── account.ts      # Gem balance, credit ledger, hydration data
 ├── history.ts      # History + creations (list / save / delete)
 ├── actions.ts      # Multi-page action-hash discovery
 ├── rsc.ts          # RSC (Flight) response parser

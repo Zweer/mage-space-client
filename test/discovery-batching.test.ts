@@ -19,7 +19,7 @@ afterAll(() => server.close());
 
 describe('listDiscoveryChunks', () => {
   it('unions and de-duplicates chunks across pages with one GET per page', async () => {
-    // Arrange — four pages, each referencing one chunk; two share a chunk.
+    // Arrange — five pages, each referencing one chunk; two share a chunk.
     const counts: Record<string, number> = {};
     const page = (name: string, chunk: string, headers?: Record<string, string>) =>
       http.get(`${BASE}/${name}`, () => {
@@ -31,13 +31,14 @@ describe('listDiscoveryChunks', () => {
       page('creations', '/_next/static/chunks/shared.js'),
       page('characters', '/_next/static/chunks/shared.js'),
       page('references', '/_next/static/chunks/references.js'),
+      page('settings', '/_next/static/chunks/shared.js'),
     );
 
     // Act
     const result = await listDiscoveryChunks({ fetch, baseUrl: BASE });
 
-    // Assert — exactly one GET per page (<= 4 subrequests), deduped + ordered.
-    expect(counts).toEqual({ explore: 1, creations: 1, characters: 1, references: 1 });
+    // Assert — exactly one GET per page (<= 5 subrequests), deduped + ordered.
+    expect(counts).toEqual({ explore: 1, creations: 1, characters: 1, references: 1, settings: 1 });
     expect(result.deploymentId).toBe('dpl_list');
     expect(result.chunkPaths).toEqual([
       '/_next/static/chunks/explore.js',

@@ -7,6 +7,7 @@
  * longer serve a required action, the client advances to the next target and
  * retries once. The switch is sticky for the lifetime of the instance.
  */
+import { AccountService } from './account.js';
 import { AuthManager } from './auth.js';
 import { CharactersService } from './characters.js';
 import { CollectionsService } from './collections.js';
@@ -21,6 +22,8 @@ import type {
   ActionSnapshot,
   ConfirmOptions,
   CreationPage,
+  CreditBalanceBreakdown,
+  CreditPage,
   FetchLike,
   GenerateOptions,
   GenerateVideoOptions,
@@ -28,9 +31,11 @@ import type {
   HistoryItem,
   HistoryPage,
   ListCreationsOptions,
+  ListCreditsOptions,
   ListHistoryOptions,
   MageSpaceClientOptions,
   SaveCreationOptions,
+  UserHydrationData,
   WaitOptions,
 } from './types.js';
 
@@ -43,6 +48,7 @@ interface ServiceBundle {
 
 export class MageSpaceClient {
   private readonly auth: AuthManager;
+  private readonly account: AccountService;
   private readonly chain: readonly Target[];
   private readonly auto: boolean;
   private readonly contextDeps: {
@@ -150,6 +156,7 @@ export class MageSpaceClient {
     this.characters = new CharactersService(this.activeContext.http, this.auth);
     this.references = new ReferencesService(this.activeContext.http, this.auth);
     this.collections = new CollectionsService(this.activeContext.http, this.auth);
+    this.account = new AccountService(this.activeContext.http, this.auth);
   }
 
   /** Lazily build (and memoise) the {@link TargetContext} for a chain index. */
@@ -284,6 +291,30 @@ export class MageSpaceClient {
         { cause },
       );
     }
+  }
+
+  /** Current Gem balance. */
+  getBalance(): Promise<number> {
+    return this.account.getBalance();
+  }
+
+  /** Gem balance split into membership / purchased / referral Gems. */
+  getBalanceBreakdown(): Promise<CreditBalanceBreakdown> {
+    return this.account.getBalanceBreakdown();
+  }
+
+  /** Paginated ledger of Gem movements (newest first). */
+  listCredits(options?: ListCreditsOptions): Promise<CreditPage> {
+    return this.account.listCredits(options);
+  }
+
+  /**
+   * Profile, settings, Gem balance and membership tier (`userMembership`, e.g.
+   * `pro_plus`) as loaded by the web app at start-up. Contains personal data (uid,
+   * profile): do not log it.
+   */
+  getUserHydrationData(): Promise<UserHydrationData> {
+    return this.account.getUserHydrationData();
   }
 
   /** Permanently delete a history item. Irreversible — requires `{ confirm: true }`. */

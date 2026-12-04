@@ -44,6 +44,7 @@ function prodDiscoveryHandlers() {
     http.get(`${PROD}/creations`, () => HttpResponse.html(prodHtml)),
     http.get(`${PROD}/characters`, () => HttpResponse.html(prodHtml)),
     http.get(`${PROD}/references`, () => HttpResponse.html(prodHtml)),
+    http.get(`${PROD}/settings`, () => HttpResponse.html(prodHtml)),
     http.get(`${PROD}/_next/static/chunks/prod.js`, () => HttpResponse.text(prodChunk)),
   ];
 }
@@ -57,6 +58,7 @@ function betaDiscoveryHandlers() {
     http.get(`${BETA}/creations`, () => HttpResponse.html(betaHtml)),
     http.get(`${BETA}/characters`, () => HttpResponse.html(betaHtml)),
     http.get(`${BETA}/references`, () => HttpResponse.html(betaHtml)),
+    http.get(`${BETA}/settings`, () => HttpResponse.html(betaHtml)),
     http.get(`${BETA}/_next/static/chunks/beta.js`, () => HttpResponse.text(betaChunk)),
   ];
 }

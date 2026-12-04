@@ -44,6 +44,9 @@ export type ActionName =
   | 'createUserSession'
   | 'deleteUserSession'
   | 'getUserHydrationData'
+  | 'getCreditBalance'
+  | 'getCreditBalanceBreakdown'
+  | 'getCreditsPaginated'
   | 'runArchitecture'
   | 'getHistoryById'
   | 'cancelArchitectureJob'
@@ -605,4 +608,76 @@ export interface VoiceResult {
     required_gems?: number;
     balance_gems?: number;
   };
+}
+
+// ---------------------------------------------------------------------------
+// Account: Gems, credit ledger, hydration data
+// ---------------------------------------------------------------------------
+
+/** Gem balance split by origin (`getCreditBalanceBreakdown`). */
+export interface CreditBalanceBreakdown {
+  /** Gems granted by the membership. */
+  membership: number;
+  /** Purchased Gems. */
+  purchased: number;
+  /** Gems earned through referrals. */
+  referral: number;
+  /** Sum of the three. */
+  total: number;
+}
+
+/** Which ledger movements `listCredits` returns. */
+export type CreditDirection = 'all' | 'credits' | 'debits';
+
+export interface ListCreditsOptions {
+  /** Max results (default 10). */
+  limit?: number;
+  /** Pagination offset (default 0). */
+  offset?: number;
+  /** `'credits'` = positive movements (purchases, grants, refunds), `'debits'` = spending (default `'all'`). */
+  direction?: CreditDirection;
+}
+
+/** One Gem movement in the ledger. Newest first. */
+export interface CreditTransaction {
+  id: string;
+  uid?: string;
+  /** Signed amount: negative = spent, positive = received. */
+  credits: number;
+  /** Related generation, when the movement is a generation charge. */
+  history_id: string | null;
+  description: string;
+  /** Observed: `debit`, `credit`, `refund`. */
+  transaction_type: 'credit' | 'debit' | 'refund' | (string & {});
+  /** Observed: `regular`, `membership`. */
+  credit_type: 'regular' | 'membership' | (string & {});
+  /** Parsed from the RSC response as a `Date`; `null` when the Gems never expire. */
+  expires_at: Date | null;
+  /** Free-form (e.g. `source`, `charge_id`, payment-session ids). */
+  metadata: Record<string, unknown> | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface CreditPage {
+  credits: CreditTransaction[];
+  hasMore: boolean;
+}
+
+/**
+ * Subset of `getUserHydrationData` the client types; other fields stay readable
+ * through the index signature.
+ */
+export interface UserHydrationData {
+  uid: string;
+  /** Membership tier, e.g. `pro_plus`. */
+  userMembership?: string;
+  userHasPaid?: boolean;
+  /** Current Gem balance. */
+  availableGems?: number;
+  gemBreakdown?: CreditBalanceBreakdown;
+  settings?: { profile_collections?: string[]; [key: string]: unknown };
+  /** Creations per collection name, plus `Unorganized`. */
+  tagCounts?: Record<string, number>;
+  [key: string]: unknown;
 }
