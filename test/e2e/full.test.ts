@@ -95,7 +95,7 @@ describe.skipIf(!ENABLED)('e2e: full lifecycle (live API)', () => {
     expect(snap.hashes.runArchitecture).toBeTruthy();
     expect(snap.hashes.deleteReference).toBeTruthy();
     expect(snap.hashes.getCreationsPaginatedParallel).toBeTruthy();
-  });
+  }, 60_000);
 
   it(
     'submits an image generation and waits for the result',
