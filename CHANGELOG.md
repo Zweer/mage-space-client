@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.0](https://github.com/Zweer/mage-space-client/compare/v1.5.0...v1.6.0) (2026-12-04)
+
+
+### Features
+
+* **billing:** account reads and saveManyCreations ([#45](https://github.com/Zweer/mage-space-client/issues/45)) ([c42f3d2](https://github.com/Zweer/mage-space-client/commit/c42f3d26a7adeeda75bd112fd9f7297f83fd1949))
+* **collections:** manage collections of saved creations ([#44](https://github.com/Zweer/mage-space-client/issues/44)) ([651867c](https://github.com/Zweer/mage-space-client/commit/651867ca6aff0415fdb7aaf792a1e408311c822d))
+
 ## [1.5.0](https://github.com/Zweer/mage-space-client/compare/v1.4.3...v1.5.0) (2026-11-20)
 
 
