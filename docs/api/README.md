@@ -22,7 +22,7 @@ Mage.space is **NOT a REST API**. It uses Next.js Server Actions:
 | `history.md` | History listing, creations save/delete | ✅ Verified |
 | `collections.md` | Saved-creation collections (tags): create/delete/list/add/move/remove | ✅ New 2026-12-04 |
 | `concepts.md` | Official concepts + community models | ✅ Verified |
-| `billing.md` | Credits/gems/subscription actions; removed power-pack actions | ✅ Verified (2026-10-26) |
+| `billing.md` | Credits/gems/subscription actions; removed power-pack actions; balance/ledger/hydration client methods | ✅ Verified (2026-12-04) |
 | `actions.md` | Action hash discovery mechanism | ✅ Verified (re-checked 2026-11-20) |
 | `models.md` | Model index, web-vs-API ids, ranking (details in `models/image.md`, `video.md`, `audio.md`, `nsfw.md`, `legacy-sd.md`) | ✅ New 2026-11-20 |
 | `approaches.md` | Server Actions (this library) vs official REST API / SDK / MCP | ✅ New 2026-11-20 |
@@ -77,7 +77,8 @@ mage.space was relaunched with a new landing page (`/` is now a marketing/genera
 | `characters.getMany(ids)` → `getCharacters` | ❌ **HTTP 500**: `getCharacters` now takes `(uid: string)` and returns that user's characters; `getCharactersParallel` is the same. See [`characters.md`](./characters.md#2026-11-20-getcharacters-signature-change) |
 | `getModels` | ❌ removed (see [`concepts.md`](./concepts.md)) |
 | `getCreditBalance`, `getUserHydrationData({recentCharacterIds})`, `getSessionUid` | ✅ |
-| `getSubscriptionPlayUsage`, `getCreditsPaginated` | ❌ absent from the live action set (`getCreditsPaginated` was documented as new on 2026-10-26; it is not in this deploy's hashes) |
+| `getSubscriptionPlayUsage` | ❌ absent from the live action set |
+| `getCreditsPaginated` | ✅ present (2026-12-04): it only appears in a chunk referenced by `/settings`, which discovery now scrapes — see [`billing.md`](./billing.md#client-methods-2026-12-04) |
 | Video generation | ⏭ not re-run (costs gems); only the concept list was checked |
 
 New action families (not modelled by the client): social posts/feed (`createPost`, `getPostsFeedParallel`, `likePost`, `bookmarkPost`, `hidePost`, ...), chat (`createChat`, `sendChatMessage`, `searchChatGifs`), notifications, user follow/block/mute, character stories (`createCharacterStories`, `getCharacterStoryFeed`, ...), `getHistoriesByIds`, `getHistoryModelStats`, `getConcepts`, `getProfile`, `getSessionUid`, `sampleAutoCreationPromptVariation`, `getCharacterByUsername`, `getReferenceByUsername`, `verifyUnlimitedPresence`, `sendFeedback`. Removed: `getModels`, `getSubscriptionPlayUsage`, `saveContentSettings`, `deleteUser`. New products: Magejutsu video recast, Sidekick agent, MCP/REST API. See [`public-api.md`](./public-api.md) and [`models.md`](./models.md).

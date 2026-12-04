@@ -7,6 +7,7 @@
  * longer serve a required action, the client advances to the next target and
  * retries once. The switch is sticky for the lifetime of the instance.
  */
+import { AccountService } from './account.js';
 import { AuthManager } from './auth.js';
 import { CharactersService } from './characters.js';
 import { CollectionsService } from './collections.js';
@@ -21,6 +22,8 @@ import type {
   ActionSnapshot,
   ConfirmOptions,
   CreationPage,
+  CreditBalanceBreakdown,
+  CreditPage,
   FetchLike,
   GenerateOptions,
   GenerateVideoOptions,
@@ -28,9 +31,12 @@ import type {
   HistoryItem,
   HistoryPage,
   ListCreationsOptions,
+  ListCreditsOptions,
   ListHistoryOptions,
   MageSpaceClientOptions,
   SaveCreationOptions,
+  SaveManyCreationsResult,
+  UserHydrationData,
   WaitOptions,
 } from './types.js';
 
@@ -43,6 +49,7 @@ interface ServiceBundle {
 
 export class MageSpaceClient {
   private readonly auth: AuthManager;
+  private readonly account: AccountService;
   private readonly chain: readonly Target[];
   private readonly auto: boolean;
   private readonly contextDeps: {
@@ -150,6 +157,7 @@ export class MageSpaceClient {
     this.characters = new CharactersService(this.activeContext.http, this.auth);
     this.references = new ReferencesService(this.activeContext.http, this.auth);
     this.collections = new CollectionsService(this.activeContext.http, this.auth);
+    this.account = new AccountService(this.activeContext.http, this.auth);
   }
 
   /** Lazily build (and memoise) the {@link TargetContext} for a chain index. */
@@ -262,28 +270,93 @@ export class MageSpaceClient {
     if (collection === undefined) {
       return this.withFallback((b) => b.historyService.saveCreation(result));
     }
+    await this.assertCollection(collection);
+    await this.withFallback((b) => b.historyService.saveCreation(result));
+    await this.tagSaved(collection, [result]);
+  }
+
+  /**
+   * Save many completed generation results as permanent creations, optionally
+   * straight into a collection.
+   *
+   * @returns counts and the file hashes of the saved results (the API returns no
+   * creation ids). Saving an already-saved result is deduplicated server-side.
+   * @param options.collection - name of an existing collection; same semantics as
+   * {@link saveCreation}. The saved creations are matched by file hash in the latest
+   * `max(20, 2 × results)` creations; if any cannot be found or tagged a
+   * {@link MageSpaceError} says so (the creations are saved, untagged).
+   */
+  async saveManyCreations(
+    results: GenerationResult[],
+    options?: SaveCreationOptions,
+  ): Promise<SaveManyCreationsResult> {
+    const collection = options?.collection;
+    if (collection !== undefined) {
+      await this.assertCollection(collection);
+    }
+    const saved = await this.withFallback((b) => b.historyService.saveManyCreations(results));
+    if (collection !== undefined && saved.savedHashes.length > 0) {
+      const ok = results.filter((r) => saved.savedHashes.includes(fileKey(resultUrl(r)) ?? ''));
+      await this.tagSaved(collection, ok);
+    }
+    return saved;
+  }
+
+  /** Reject an unknown collection BEFORE anything is saved. */
+  private async assertCollection(collection: string): Promise<void> {
     const { collections } = await this.collections.list();
     if (!collections.some((c) => c.name === collection)) {
       throw new MageSpaceError(`Collection "${collection}" does not exist; nothing was saved`);
     }
-    await this.withFallback((b) => b.historyService.saveCreation(result));
+  }
+
+  /** Find just-saved results among the latest creations (by file hash) and tag them. */
+  private async tagSaved(collection: string, results: GenerationResult[]): Promise<void> {
     try {
-      // The save returns no id: find the new creation by the file hash in its URL.
-      const key = fileKey(result.data.image ?? result.data.video);
-      const { creations } = await this.listCreations({ limit: 20 });
-      const created = key === null ? undefined : creations.find((c) => fileKey(c.url) === key);
-      if (created === undefined) {
-        throw new MageSpaceError('the saved creation was not found in the latest creations');
+      // The save returns no creation id: match on the file hash in the creation URL.
+      const keys = results.map((r) => fileKey(resultUrl(r)));
+      const { creations } = await this.listCreations({ limit: Math.max(20, results.length * 2) });
+      const ids: string[] = [];
+      for (const key of keys) {
+        const created = key === null ? undefined : creations.find((c) => fileKey(c.url) === key);
+        if (created === undefined) {
+          throw new MageSpaceError('a saved creation was not found in the latest creations');
+        }
+        ids.push(created.id);
       }
-      await this.collections.addItems(collection, [created.id]);
+      await this.collections.addItems(collection, ids);
     } catch (cause) {
       throw new MageSpaceError(
-        `Creation saved but NOT added to collection "${collection}": ${
+        `${results.length === 1 ? 'Creation' : 'Creations'} saved but NOT added to collection "${collection}": ${
           cause instanceof Error ? cause.message : String(cause)
         }`,
         { cause },
       );
     }
+  }
+
+  /** Current Gem balance. */
+  getBalance(): Promise<number> {
+    return this.account.getBalance();
+  }
+
+  /** Gem balance split into membership / purchased / referral Gems. */
+  getBalanceBreakdown(): Promise<CreditBalanceBreakdown> {
+    return this.account.getBalanceBreakdown();
+  }
+
+  /** Paginated ledger of Gem movements (newest first). */
+  listCredits(options?: ListCreditsOptions): Promise<CreditPage> {
+    return this.account.listCredits(options);
+  }
+
+  /**
+   * Profile, settings, Gem balance and membership tier (`userMembership`, e.g.
+   * `pro_plus`) as loaded by the web app at start-up. Contains personal data (uid,
+   * profile): do not log it.
+   */
+  getUserHydrationData(): Promise<UserHydrationData> {
+    return this.account.getUserHydrationData();
   }
 
   /** Permanently delete a history item. Irreversible — requires `{ confirm: true }`. */
@@ -320,6 +393,11 @@ export class MageSpaceClient {
   getActiveTarget(): TargetKey {
     return (this.chain[this.activeIndex] as Target).key;
   }
+}
+
+/** The media URL of a generation result. */
+function resultUrl(result: GenerationResult): string | undefined {
+  return result.data.image ?? result.data.video;
 }
 
 /** `{hash}` of a `.../{hash}.ext` CDN URL (same for the temp and permanent copy). */

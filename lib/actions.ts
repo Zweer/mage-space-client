@@ -21,9 +21,10 @@ const PAGE_DEPLOYMENT_ID_RE = /dpl=(dpl_[A-Za-z0-9]+)/;
 /**
  * Default pages scraped during discovery. Server Actions are split per route, so
  * a single page misses route-specific actions (e.g. `deleteReference` lives only
- * in the `/references` bundle) — scrape the main routes and union their chunks.
+ * in the `/references` bundle, `getCreditsPaginated` only in `/settings`) — scrape the main
+ * routes and union their chunks.
  */
-const DISCOVERY_PAGES = ['/explore', '/creations', '/characters', '/references'];
+const DISCOVERY_PAGES = ['/explore', '/creations', '/characters', '/references', '/settings'];
 
 /** Default in-process snapshot cache. */
 export class InMemoryActionCache implements ActionCache {

@@ -11,6 +11,7 @@ import type {
   HistoryPage,
   ListCreationsOptions,
   ListHistoryOptions,
+  SaveManyCreationsResult,
 } from './types.js';
 
 /** History actions are served from the `/creations` page. */
@@ -72,6 +73,23 @@ export class HistoryService {
       args: [result],
       session,
     });
+  }
+
+  /**
+   * Save many completed generation results as permanent creations.
+   *
+   * @param results - the `result` objects of completed history items.
+   * @remarks Returns the file hashes of the saved results, not creation ids.
+   */
+  async saveManyCreations(results: GenerationResult[]): Promise<SaveManyCreationsResult> {
+    const session = await this.auth.getSession();
+    const { data } = await this.http.callAction<SaveManyCreationsResult>({
+      action: 'saveManyCreations',
+      path: HISTORY_PATH,
+      args: [results],
+      session,
+    });
+    return unwrapResult<SaveManyCreationsResult>(data);
   }
 
   /**

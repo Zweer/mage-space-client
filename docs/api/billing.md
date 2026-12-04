@@ -79,9 +79,10 @@ discovery. Observation only; no credits spent.
   (`lib/seed.ts`) in the 2026-10-26 refresh.
 - Tier detection should rely on `getUserHydrationData` (`userMembership`), as
   already documented in [`auth.md`](./auth.md#user-tier-detection).
-- The new `purchaseGemsInApp` / `getInAppPurchaseContext` /
-  `getCheckoutPaidStatusParallel` / `getCreditsPaginated` actions are **not yet
-  modelled** by the client. They are documented here for future work; no live
+- `getCreditBalance`, `getCreditBalanceBreakdown`, `getCreditsPaginated` and
+  `getUserHydrationData` are modelled (see [Client methods](#client-methods-2026-12-04)).
+  The new `purchaseGemsInApp` / `getInAppPurchaseContext` /
+  `getCheckoutPaidStatusParallel` actions are **not modelled**; no live
   (credit-spending) call has been made against them.
 
 
@@ -90,3 +91,67 @@ discovery. Observation only; no credits spent.
 - `getCreditBalance` works with `[]` or `[uid]` (returns a number; account had 3500 Gems at probe time).
 - `getSubscriptionPlayUsage` is **gone** and `getCreditsPaginated` is **absent** from the live deploy (documented above as new on 2026-10-26; either renamed or gated). `purchaseGemsInApp`, `getInAppPurchaseContext`, `getCheckoutPaidStatusParallel`, `verifyUnlimitedPresence` are present.
 - Plans: Free, Basic $10 (500 Gems), Pro $30 (1,500), Pro Plus $60 (3,500), Max $200 (15,000); Gem packs $10→10,000 … $100→110,000. Details in [`models.md`](./models.md).
+
+
+## Client methods (2026-12-04)
+
+All read-only, verified live. Called with `path: /creations`.
+
+| Method | Action | Request | Response |
+|---|---|---|---|
+| `getBalance()` | `getCreditBalance` | `[]` | a number (Gems) |
+| `getBalanceBreakdown()` | `getCreditBalanceBreakdown` | `[]` | `{ membership, purchased, referral, total }` (numbers) |
+| `listCredits({ limit, offset, direction })` | `getCreditsPaginated` | `[uid, limit, offset, direction]` | `{ credits: CreditTransaction[], hasMore }` |
+| `getUserHydrationData()` | `getUserHydrationData` | `[{"recentCharacterIds": []}]` | see below |
+
+> **Correction to the 2026-11-20 re-check:** `getCreditsPaginated` is NOT absent. It
+> lives only in a chunk referenced by the **`/settings`** page, which discovery did
+> not scrape. `/settings` is now part of the default discovery pages.
+
+### `getCreditsPaginated`
+
+The UI (`gems.transactions` component) calls it as `(uid, limit || 100, loadedCount, direction = "all")`.
+
+- `direction`: `"all"` (default), `"credits"` (positive movements: purchases, grants,
+  refunds) or `"debits"` (spending). Verified: `"credits"` returned only
+  `credit`/`refund` rows, `"debits"` only `debit` rows, any unknown string behaves as `"all"`.
+- Newest first. `offset` past the end gives `{"credits": [], "hasMore": false}`.
+- Page size above 1,000 was accepted (a 2,000-row page returned the whole ledger, `hasMore: false`).
+
+Row shape (values sanitized):
+
+```json
+{
+  "id": "<uuid>",
+  "uid": "<uid>",
+  "credits": -52,
+  "history_id": "<uuid> | null",
+  "description": "Running Mango (id: <uuid>)",
+  "transaction_type": "debit",
+  "credit_type": "regular",
+  "expires_at": "2027-01-01T00:00:00.000Z",
+  "metadata": { "admin_uid": null },
+  "created_at": "2026-12-03T15:58:45.505Z",
+  "updated_at": "2026-12-03T15:58:45.505Z"
+}
+```
+
+Observed `transaction_type`: `debit`, `credit`, `refund`. Observed `credit_type`: `regular`,
+`membership`. `metadata` is free-form: `source` (`agent_compute`, `signup_bonus_v1`),
+`charge_id`/`session_id` for Sidekick charges, a payment-session id for purchases.
+Treat `metadata` and `description` as sensitive (purchase descriptions embed a payment session id).
+
+### `getUserHydrationData`
+
+Top-level fields observed (types only, no values): `uid`, `userProfile` (profile
+object: username, name, biography, image/background urls, ban/creation flags,
+timestamps), `followingIds[]`, `importedModels[]`, `settings`
+(`content_settings`, `profile_collections[]`), `notifications[]`, `conceptLikes[]`,
+`architectureLikes[]`, `favoritedModelIDs[]`, `availableGems` (number, equals
+`getCreditBalance`), `gemBreakdown` (same shape as `getCreditBalanceBreakdown`),
+`tagCounts` (`{ <collection>: n, Unorganized: n }`), `userMembership` (string, e.g.
+`pro_plus`), `userHasPaid` (boolean), `recentCharacters[]`, `chats` (`{ chats[], users[] }`).
+
+The client types `uid`, `userMembership`, `userHasPaid`, `availableGems`, `gemBreakdown`,
+`settings.profile_collections` and `tagCounts`; everything else is reachable through the
+index signature. The response contains personal data: never log or commit it.

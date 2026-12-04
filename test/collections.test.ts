@@ -74,6 +74,23 @@ function fakeServer(initial: { names: string[]; creations: FakeCreation[] }) {
         });
         return HttpResponse.text(envelope('"$undefined"'));
       }
+      if (action === H.saveManyCreations) {
+        calls.push({ action: 'saveManyCreations', args });
+        const files = (args[0] as { data: { image?: string } }[]).map((r) =>
+          (r.data.image ?? '').split('/').pop(),
+        ) as string[];
+        for (const file of files) {
+          state.creations.unshift({
+            id: `new-${file}`,
+            url: `https://cdn/creations/u/image/${file}`,
+            tags: [],
+          });
+        }
+        const savedHashes = files.map((f) => f.split('.')[0]);
+        return HttpResponse.text(
+          envelope(JSON.stringify({ successCount: files.length, failCount: 0, savedHashes })),
+        );
+      }
       if (action === H.updateCreations) {
         calls.push({ action: 'updateCreations', args });
         const sent = args[0] as FakeCreation[];
@@ -234,6 +251,65 @@ describe('CollectionsService', () => {
       );
       expect(state.creations).toHaveLength(1);
       expect(state.creations[0]?.tags).toEqual([]);
+    });
+  });
+
+  describe('saveManyCreations', () => {
+    const results = ['abc', 'def'].map((h) => ({
+      data: { image: `https://cdn/temp/30d/creations/u/image/${h}.jpg` },
+      type: 'image',
+    }));
+
+    it('saves without a collection and returns the saved hashes', async () => {
+      // Arrange
+      const { calls } = fakeServer({ names: ['a'], creations: [] });
+      const client = new MageSpaceClient({ refreshToken: 'rt' });
+
+      // Act
+      const saved = await client.saveManyCreations(results);
+
+      // Assert
+      expect(saved).toEqual({ successCount: 2, failCount: 0, savedHashes: ['abc', 'def'] });
+      expect(calls.find((c) => c.action === 'saveManyCreations')?.args).toEqual([results]);
+      expect(calls.some((c) => c.action === 'updateCreations')).toBe(false);
+    });
+
+    it('saves, finds every new creation by file hash and tags them all', async () => {
+      // Arrange
+      const { state } = fakeServer({ names: ['a'], creations: [{ ...c2 }] });
+      const client = new MageSpaceClient({ refreshToken: 'rt' });
+
+      // Act
+      await client.saveManyCreations(results, { collection: 'a' });
+
+      // Assert
+      const tagged = state.creations.filter((c) => c.id.startsWith('new-')).map((c) => c.tags);
+      expect(tagged).toEqual([['a'], ['a']]);
+    });
+
+    it('rejects an unknown collection before saving anything', async () => {
+      // Arrange
+      const { calls } = fakeServer({ names: ['a'], creations: [] });
+      const client = new MageSpaceClient({ refreshToken: 'rt' });
+
+      // Act + Assert
+      await expect(client.saveManyCreations(results, { collection: 'nope' })).rejects.toThrow(
+        'nothing was saved',
+      );
+      expect(calls.some((c) => c.action === 'saveManyCreations')).toBe(false);
+    });
+
+    it('reports saved-but-untagged creations when one cannot be matched', async () => {
+      // Arrange — the second result has no file URL, so it cannot be located
+      const { state } = fakeServer({ names: ['a'], creations: [] });
+      const client = new MageSpaceClient({ refreshToken: 'rt' });
+      const odd = [results[0] as (typeof results)[number], { data: {}, type: 'image' }];
+
+      // Act + Assert
+      await expect(client.saveManyCreations(odd, { collection: 'a' })).rejects.toThrow(
+        /saved but NOT added to collection "a"/,
+      );
+      expect(state.creations.every((c) => c.tags.length === 0)).toBe(true);
     });
   });
 });

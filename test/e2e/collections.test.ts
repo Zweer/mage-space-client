@@ -34,7 +34,8 @@ const PAGE = 100;
 interface AccountState {
   collections: string[];
   tags: Record<string, string[]>;
-  balance: number | null;
+  count: number;
+  balance: number;
 }
 
 /** All creations, paged. */
@@ -49,26 +50,6 @@ async function allCreations(client: MageSpaceClient): Promise<Creation[]> {
   }
 }
 
-/** Gem balance via the `getCreditBalance` action (not part of the public client surface). */
-async function balance(client: MageSpaceClient): Promise<number | null> {
-  try {
-    const svc = client.collections as unknown as {
-      http: { callAction(p: Record<string, unknown>): Promise<{ data: unknown }> };
-      auth: { getSession(): Promise<string> };
-    };
-    const session = await svc.auth.getSession();
-    const { data } = await svc.http.callAction({
-      action: 'getCreditBalance',
-      path: '/creations',
-      args: [],
-      session,
-    });
-    return typeof data === 'number' ? data : null;
-  } catch {
-    return null;
-  }
-}
-
 async function snapshot(client: MageSpaceClient): Promise<AccountState> {
   const { collections } = await client.collections.list();
   const creations = await allCreations(client);
@@ -80,7 +61,8 @@ async function snapshot(client: MageSpaceClient): Promise<AccountState> {
   return {
     collections: names,
     tags,
-    balance: await balance(client),
+    count: creations.length,
+    balance: await client.getBalance(),
   };
 }
 
@@ -89,7 +71,7 @@ describe.skipIf(!ENABLED)('e2e: collections (live API)', () => {
   let before: AccountState;
   let result: GenerationResult;
   let historyId = '';
-  let balanceAfterGen: number | null = null;
+  let balanceAfterGen = -1;
   const createdCreations = new Set<string>();
   let idA = ''; // the creation saved straight into COLL_A
 
@@ -142,7 +124,7 @@ describe.skipIf(!ENABLED)('e2e: collections (live API)', () => {
       });
       expect(res.status).toBe('success');
       result = res.result as GenerationResult;
-      balanceAfterGen = await balance(client);
+      balanceAfterGen = await client.getBalance();
       expect(balanceAfterGen).toBe(before.balance);
     },
     GEN_TIMEOUT,
@@ -235,6 +217,7 @@ describe.skipIf(!ENABLED)('e2e: collections (live API)', () => {
     const after = await snapshot(client);
     expect(after.collections).toEqual(before.collections);
     expect(after.tags).toEqual(before.tags);
+    expect(after.count).toBe(before.count);
     expect(after.balance).toBe(before.balance);
   }, 120_000);
 });

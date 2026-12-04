@@ -72,6 +72,7 @@ export const SEED_SNAPSHOT: ActionSnapshot = {
     getActiveUserBan: '40d57121c02ffc7f013e594a4876454259e0b7111c',
     getCreditBalance: '0089a4fb1f80ed8d12e3e9804eae0be93061ad25e4',
     getCreditBalanceBreakdown: '0008b7d642404145731d1de5ec6c64980bcd15ad33',
+    getCreditsPaginated: '787d7aef7918e7fa7c642987f80ea465990a133385',
     getLastGemPurchaseType: '001df6d323bca822444c6e04339a8897fa133e6210',
     getCheckoutUrlWithStripeDirect: '70f78eba45dc987c9ccd01b1198225f8ecd9e8de44',
     getPortalUrlWithStripeDirect: '40026d8e410c88b2a00f036b677ecbfc9fa3043807',

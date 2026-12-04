@@ -248,7 +248,7 @@ Returns `"$undefined"` on success. The image is moved from `/temp/30d/` to perma
 **Action Hash:** `40afc9b261a79f68202911ea0a3331eb7e086e0a5b`
 **Chunk:** `4809-e5f839e46af4989c.js`
 
-Batch version of `saveCreation`.
+Batch version of `saveCreation`. Client: `client.saveManyCreations(results, { collection? })`.
 
 ### Request Body
 
@@ -256,12 +256,28 @@ Batch version of `saveCreation`.
 [["<result_object_1>", "<result_object_2>", ...]]
 ```
 
-Single argument: array of result objects.
+Single argument: array of result objects (the `result` of completed history items).
 
-### Notes
+### Response (verified live 2026-12-04)
 
-- ⚠️ **NOT tested live** — documented from JS bundle analysis only
-- **Discovered from JS bundle** (2026-08-07)
+```json
+{ "successCount": 2, "failCount": 0, "savedHashes": ["04be35ec9dd3ab2fcd92021ab1b9960f", "2cef154f7c74f7ef4452f3fc241e2856"] }
+```
+
+- `savedHashes` are exactly the file hashes (`{hash}` in `.../{hash}.jpg`) of the saved
+  results — the same key under the temporary (`/temp/30d/`) and permanent CDN URL. No creation ids.
+- Saving the same results again returns the same response and creates **no** duplicates
+  (deduplicated server-side). `[]` returns `{ "successCount": 0, "failCount": 0, "savedHashes": [] }`.
+- The web app uses it for "save selected" in the history view.
+
+### Collections
+
+The client's `collection` option saves, then matches the creations by file hash in the
+latest `max(20, 2 × results)` creations (`listCreations`) and tags them with
+`collections.addItems`. An unknown collection rejects before anything is saved. Limit: a
+result saved long ago and deduplicated is only found while it is still within that window;
+otherwise the call throws "saved but NOT added" and the creations exist untagged (use
+`collections.addItems`).
 
 ---
 
