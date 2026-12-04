@@ -20,6 +20,7 @@ Mage.space is **NOT a REST API**. It uses Next.js Server Actions:
 | `references.md` | Reference CRUD, paginated listing | ✅ Verified |
 | `upload.md` | Signed-URL image upload (characters/references) | ✅ Verified (2026-10-26) |
 | `history.md` | History listing, creations save/delete | ✅ Verified |
+| `collections.md` | Saved-creation collections (tags): create/delete/list/add/move/remove | ✅ New 2026-12-04 |
 | `concepts.md` | Official concepts + community models | ✅ Verified |
 | `billing.md` | Credits/gems/subscription actions; removed power-pack actions | ✅ Verified (2026-10-26) |
 | `actions.md` | Action hash discovery mechanism | ✅ Verified (re-checked 2026-11-20) |

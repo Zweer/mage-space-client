@@ -12,6 +12,7 @@ export {
 } from './actions.js';
 export { CharactersService } from './characters.js';
 export { MageSpaceClient } from './client.js';
+export { CollectionsService } from './collections.js';
 export {
   ActionUnavailableError,
   AuthError,

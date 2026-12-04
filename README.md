@@ -37,6 +37,7 @@ console.log(result.result?.data.image); // CDN URL of the generated image
 - **Video generation** — Berry-2 family (`generateVideo`)
 - **Characters** — search, full CRUD, pagination, publish/unpublish, image upload, voice, follow/unfollow (`client.characters.*`)
 - **References** — reusable image assets: upload, create, update, list, delete (`client.references.*`)
+- **Collections** — create/delete collections of saved creations, list items, add/move/remove (`client.collections.*`)
 - **History & creations** — list history, save/list/delete permanent creations
 - **Auto-auth** — Firebase token refresh (ID token ~1h, session ~24h) handled automatically
 - **Action discovery** — Vercel deploy hash changes handled transparently (multi-page discovery + warm seed)
@@ -148,6 +149,24 @@ const creations = await client.listCreations({ limit: 10 });
 
 // persist a finished result as a permanent creation (returns void — retrieve via listCreations)
 await client.saveCreation(result.result!);
+
+// ...or straight into an existing collection (save + tag; throws if the name is unknown,
+// and a clear error if the image was saved but could not be tagged)
+await client.saveCreation(result.result!, { collection: 'Portraits' });
+```
+
+### Collections
+
+Collections are tags on saved creations (see `docs/api/collections.md`).
+
+```typescript
+await client.collections.create('Portraits');
+const { collections, unorganized } = await client.collections.list();
+await client.collections.addItems('Portraits', [creationId]);
+const page = await client.collections.listItems('Portraits'); // null = unorganized
+await client.collections.moveItems('Portraits', 'Archive', [creationId]);
+await client.collections.removeItems('Archive', [creationId]);
+await client.collections.delete('Archive', { confirm: true }); // creations are kept
 ```
 
 ### Destructive operations
@@ -214,6 +233,7 @@ lib/
 ├── generation.ts   # Image + video submit / poll / cancel
 ├── characters.ts   # Character search / CRUD / upload / voice / follow
 ├── references.ts   # Reference assets: upload / CRUD / list
+├── collections.ts  # Saved-creation collections (tags)
 ├── history.ts      # History + creations (list / save / delete)
 ├── actions.ts      # Multi-page action-hash discovery
 ├── rsc.ts          # RSC (Flight) response parser

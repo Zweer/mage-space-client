@@ -231,6 +231,13 @@ Returns `"$undefined"` on success. The image is moved from `/temp/30d/` to perma
 ### Notes
 
 - Moves the image from `/temp/30d/` to permanent `/creations/` storage
+- **Takes no tags / collection argument.** Checked against the live web bundle
+  (2026-12-04): every call site passes only the result object, and the "save into a
+  collection" flow tags afterwards with `updateCreations` (see
+  [`collections.md`](./collections.md)). The response carries no creation id; the
+  permanent URL keeps the temp file's `{hash}.ext` name, so the new creation can be
+  matched by it. Library: `client.saveCreation(result, { collection })` does
+  save + match + `collections.addItems`
 - The server also uses `tempToPermanentFile` internally
 - **Verified working** ✅ (2026-08-07)
 

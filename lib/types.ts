@@ -70,6 +70,8 @@ export type ActionName =
   | 'deleteCreation'
   | 'deleteManyCreations'
   | 'saveCreation'
+  | 'updateCreations'
+  | 'saveProfileCollections'
   | 'generateCharacterVoice'
   | 'followCharacter'
   | 'unfollowCharacter';
@@ -554,6 +556,32 @@ export interface ListCreationsOptions {
   limit?: number;
   /** Pagination offset (default 0). */
   offset?: number;
+}
+
+export interface SaveCreationOptions {
+  /** Existing collection to add the new creation to (see `client.collections`). */
+  collection?: string;
+}
+
+export interface ListCollectionItemsOptions {
+  /** Max results (default 10). */
+  limit?: number;
+  /** Pagination offset (default 0). */
+  offset?: number;
+}
+
+/** A named collection of saved creations (a tag) with its item count. */
+export interface Collection {
+  name: string;
+  count: number;
+}
+
+/** Result of `collections.list()`. */
+export interface CollectionList {
+  /** Collections in display order. */
+  collections: Collection[];
+  /** Creations that belong to no collection. */
+  unorganized: number;
 }
 
 export interface GenerateVoiceOptions {

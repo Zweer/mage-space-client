@@ -9,7 +9,8 @@
  */
 import { AuthManager } from './auth.js';
 import { CharactersService } from './characters.js';
-import { ActionUnavailableError, DiscoveryError } from './errors.js';
+import { CollectionsService } from './collections.js';
+import { ActionUnavailableError, DiscoveryError, MageSpaceError } from './errors.js';
 import { GenerationService } from './generation.js';
 import { HistoryService } from './history.js';
 import { ReferencesService } from './references.js';
@@ -29,6 +30,7 @@ import type {
   ListCreationsOptions,
   ListHistoryOptions,
   MageSpaceClientOptions,
+  SaveCreationOptions,
   WaitOptions,
 } from './types.js';
 
@@ -73,6 +75,13 @@ export class MageSpaceClient {
    * to use these against beta.
    */
   readonly references: ReferencesService;
+
+  /**
+   * Collections of saved creations (create, delete, list items, add/remove/move).
+   *
+   * @remarks Bound to the initial host, like {@link characters}.
+   */
+  readonly collections: CollectionsService;
 
   constructor(options: MageSpaceClientOptions) {
     if (!options.refreshToken) {
@@ -140,6 +149,7 @@ export class MageSpaceClient {
     // Sub-services bind to the INITIAL active context and are never rebuilt.
     this.characters = new CharactersService(this.activeContext.http, this.auth);
     this.references = new ReferencesService(this.activeContext.http, this.auth);
+    this.collections = new CollectionsService(this.activeContext.http, this.auth);
   }
 
   /** Lazily build (and memoise) the {@link TargetContext} for a chain index. */
@@ -236,9 +246,44 @@ export class MageSpaceClient {
     return this.withFallback((b) => b.historyService.listCreations(options));
   }
 
-  /** Save a completed generation result as a permanent creation. */
-  saveCreation(result: GenerationResult): Promise<void> {
-    return this.withFallback((b) => b.historyService.saveCreation(result));
+  /**
+   * Save a completed generation result as a permanent creation, optionally
+   * straight into a collection.
+   *
+   * @param options.collection - name of an existing collection. `saveCreation`
+   * accepts no tags, so this is save + {@link CollectionsService.addItems}. The
+   * name is checked BEFORE saving (an unknown name throws and nothing is saved).
+   * If the save succeeds but the new creation cannot be found or tagged, a
+   * {@link MageSpaceError} says so: the creation exists, untagged — retry with
+   * `client.collections.addItems`.
+   */
+  async saveCreation(result: GenerationResult, options?: SaveCreationOptions): Promise<void> {
+    const collection = options?.collection;
+    if (collection === undefined) {
+      return this.withFallback((b) => b.historyService.saveCreation(result));
+    }
+    const { collections } = await this.collections.list();
+    if (!collections.some((c) => c.name === collection)) {
+      throw new MageSpaceError(`Collection "${collection}" does not exist; nothing was saved`);
+    }
+    await this.withFallback((b) => b.historyService.saveCreation(result));
+    try {
+      // The save returns no id: find the new creation by the file hash in its URL.
+      const key = fileKey(result.data.image ?? result.data.video);
+      const { creations } = await this.listCreations({ limit: 20 });
+      const created = key === null ? undefined : creations.find((c) => fileKey(c.url) === key);
+      if (created === undefined) {
+        throw new MageSpaceError('the saved creation was not found in the latest creations');
+      }
+      await this.collections.addItems(collection, [created.id]);
+    } catch (cause) {
+      throw new MageSpaceError(
+        `Creation saved but NOT added to collection "${collection}": ${
+          cause instanceof Error ? cause.message : String(cause)
+        }`,
+        { cause },
+      );
+    }
   }
 
   /** Permanently delete a history item. Irreversible — requires `{ confirm: true }`. */
@@ -275,4 +320,10 @@ export class MageSpaceClient {
   getActiveTarget(): TargetKey {
     return (this.chain[this.activeIndex] as Target).key;
   }
+}
+
+/** `{hash}` of a `.../{hash}.ext` CDN URL (same for the temp and permanent copy). */
+function fileKey(url: string | undefined): string | null {
+  const name = url?.split('?')[0]?.split('/').pop();
+  return name ? (name.split('.')[0] ?? null) : null;
 }
