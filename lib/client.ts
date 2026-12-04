@@ -9,6 +9,7 @@
  */
 import { AuthManager } from './auth.js';
 import { CharactersService } from './characters.js';
+import { CollectionsService } from './collections.js';
 import { ActionUnavailableError, DiscoveryError } from './errors.js';
 import { GenerationService } from './generation.js';
 import { HistoryService } from './history.js';
@@ -73,6 +74,13 @@ export class MageSpaceClient {
    * to use these against beta.
    */
   readonly references: ReferencesService;
+
+  /**
+   * Collections of saved creations (create, delete, list items, add/remove/move).
+   *
+   * @remarks Bound to the initial host, like {@link characters}.
+   */
+  readonly collections: CollectionsService;
 
   constructor(options: MageSpaceClientOptions) {
     if (!options.refreshToken) {
@@ -140,6 +148,7 @@ export class MageSpaceClient {
     // Sub-services bind to the INITIAL active context and are never rebuilt.
     this.characters = new CharactersService(this.activeContext.http, this.auth);
     this.references = new ReferencesService(this.activeContext.http, this.auth);
+    this.collections = new CollectionsService(this.activeContext.http, this.auth);
   }
 
   /** Lazily build (and memoise) the {@link TargetContext} for a chain index. */
